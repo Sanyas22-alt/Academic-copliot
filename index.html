@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Academic Copilot</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('theme') || 'light';</script>
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar">
+    <div class="brand"><span class="logo">🎓</span><div><b>Academic Copilot</b><small>Group 4 · CSD · GCET</small></div></div>
+    <button class="primary" id="newtask">＋ New task</button>
+    <nav id="nav">
+      <button data-view="today">🏠 Today</button>
+      <button data-view="tasks">📋 All tasks <span class="count" id="navcount"></span></button>
+      <button data-view="board">🗂️ Board</button>
+      <button data-view="calendar">📅 Calendar</button>
+      <button data-view="insights">📊 Insights</button>
+      <button data-view="focus">⏱️ Focus timer</button>
+    </nav>
+    <div class="side-bottom">
+      <label class="hpd">Study hours / day <input id="hpd" type="number" min="0.5" max="16" step="0.5" value="4"></label>
+      <button class="side-btn" id="theme">🌙 Dark mode</button>
+      <button class="side-btn" id="notif">🔔 Enable alerts</button>
+      <a class="side-btn" href="/api/export.ics">📤 Export to calendar</a>
+      <button class="side-btn" id="seed">✨ Load sample data</button>
+      <button class="side-btn danger" id="clear">🗑️ Clear all</button>
+    </div>
+  </aside>
+
+  <!-- ============ VIEWS ============ -->
+  <main>
+    <section class="view" id="view-today"></section>
+
+    <section class="view" id="view-tasks">
+      <h1>📋 All tasks</h1>
+      <p class="sub">Ranked automatically by the Priority Agent. Highest score first.</p>
+      <div class="toolbar">
+        <input id="search" placeholder="🔍 Search tasks or subjects…">
+        <div class="filters" id="filters">
+          <button class="chip-btn active" data-f="All">All</button>
+          <button class="chip-btn" data-f="High">High</button>
+          <button class="chip-btn" data-f="Medium">Medium</button>
+          <button class="chip-btn" data-f="Low">Low</button>
+        </div>
+      </div>
+      <div id="tasklist"></div>
+    </section>
+
+    <section class="view" id="view-board">
+      <h1>🗂️ Board</h1>
+      <p class="sub">Drag cards between columns. Finishing a task re-plans your whole schedule.</p>
+      <div class="board" id="boardcols"></div>
+    </section>
+
+    <section class="view" id="view-calendar">
+      <h1>📅 Calendar</h1>
+      <div class="toolbar">
+        <button class="chip-btn" id="calprev">‹</button>
+        <b id="calTitle" class="caltitle"></b>
+        <button class="chip-btn" id="calnext">›</button>
+        <button class="chip-btn" id="caltoday">Today</button>
+      </div>
+      <div class="calendar" id="calgrid"></div>
+    </section>
+
+    <section class="view" id="view-insights">
+      <h1>📊 Insights</h1>
+      <p class="sub">The Insight Agent analyses your workload, progress and time.</p>
+      <div id="insightsbody"></div>
+    </section>
+
+    <section class="view" id="view-focus">
+      <h1>⏱️ Focus timer</h1>
+      <p class="sub">Pomodoro sessions are logged against your tasks and counted in Insights.</p>
+      <div class="focus-card">
+        <select id="focustask"></select>
+        <div class="timer" id="timerdisplay">25:00</div>
+        <div class="modebadge" id="timermode">Focus</div>
+        <div class="bar"><div id="timerbar"></div></div>
+        <div class="row">
+          <button class="primary" id="tstart">▶ Start</button>
+          <button class="ghost" id="treset">↺ Reset</button>
+          <button class="ghost" id="tdemo">⚡ 1-min demo</button>
+        </div>
+        <div class="row dur">
+          <label>Focus (min) <input id="workmin" type="number" min="1" max="120" value="25"></label>
+          <label>Break (min) <input id="breakmin" type="number" min="1" max="60" value="5"></label>
+        </div>
+        <p class="sub" id="focusstats"></p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ============ CHAT DRAWER ============ -->
+<button id="chatfab">✨ Ask Copilot</button>
+<div id="chatdrawer">
+  <div class="chathead"><b>✨ Copilot <small>Chat Agent</small></b>
+    <span><button class="icon" id="speaktoggle" title="Read replies aloud">🔇</button>
+    <button class="icon" id="chatclose">✕</button></span></div>
+  <div id="chatlog"></div>
+  <div class="chips" id="chatchips">
+    <span>What should I do first?</span><span>How is my workload?</span>
+    <span>Web Tech exam on 5 Nov, 6 hours, important</span><span>I have 3 hours a day</span>
+    <span>Show my schedule</span><span>Done with lab record</span>
+  </div>
+  <div class="chatbar">
+    <input id="chatinput" placeholder="Type or tap 🎤 and speak…" autocomplete="off">
+    <button class="icon mic" id="mic" title="Speak">🎤</button>
+    <button class="primary" id="chatsend">Send</button>
+  </div>
+</div>
+
+<!-- ============ NEW TASK MODAL ============ -->
+<div class="modal" id="modal">
+  <div class="modalbox">
+    <h2>New task</h2>
+    <div class="grid">
+      <label>Task<input id="f-title" placeholder="e.g. Unit 3 assignment"></label>
+      <label>Subject<input id="f-subject" placeholder="e.g. Web Tech"></label>
+      <label>Type<select id="f-type"><option>Assignment</option><option>Exam</option><option>Quiz</option>
+        <option>Project</option><option>Lab</option></select></label>
+      <label>Deadline<input id="f-deadline" type="date"></label>
+      <label>Hours needed<input id="f-hours" type="number" min="0.5" step="0.5" value="2"></label>
+      <label>Importance<select id="f-importance"><option value="1">Low</option>
+        <option value="2" selected>Medium</option><option value="3">High</option></select></label>
+      <label>Difficulty<select id="f-difficulty"><option value="1">Easy</option>
+        <option value="2" selected>Medium</option><option value="3">Hard</option></select></label>
+    </div>
+    <div class="row end">
+      <button class="ghost" id="modalcancel">Cancel</button>
+      <button class="primary" id="addtask">Add task</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
